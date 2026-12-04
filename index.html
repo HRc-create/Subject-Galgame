@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>学科心语 · 笔尖与公式的约定 —— 把六门学科变成六位搭档</title>
+<meta name="description" content="《学科心语》是一款把高中六门学科变成六位角色的学习型 GalGame：剧情开场、课程视频、150 道精选题、逐题解析、450 道 AI 变式题、好感度与掌握度、吃醋事件与存档。单文件纯前端，双击即玩。">
+<meta property="og:title" content="学科心语 · 笔尖与公式的约定">
+<meta property="og:description" content="把六门学科，变成六位会等你放学的搭档。">
+<meta property="og:type" content="website">
+<meta property="og:image" content="assets/preview.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2317141f'/%3E%3Cpath d='M32 12l4.6 14.4L51 31l-14.4 4.6L32 50l-4.6-14.4L13 31l14.4-4.6z' fill='%23f0d49a'/%3E%3C/svg%3E">
+<style>
+  /* ---------- 基础 ---------- */
+  :root {
+    --ink: #0e0c13;
+    --ink-2: #15121d;
+    --panel: #1b1725;
+    --panel-2: #221d2e;
+    --gold: #f0d49a;
+    --gold-dim: #c8a86a;
+    --paper: #f5efe6;
+    --muted: rgba(245, 239, 230, .62);
+    --faint: rgba(245, 239, 230, .40);
+    --line: rgba(240, 212, 154, .18);
+    --line-soft: rgba(255, 255, 255, .08);
+    --chinese: #f0d49a;
+    --math: #7bb8e8;
+    --english: #d99ae8;
+    --physics: #8fd8e8;
+    --chemistry: #f2a35e;
+    --biology: #9ad98a;
+    --serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
+    --sans: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    --shadow: 0 30px 80px rgba(0, 0, 0, .55);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--ink);
+    color: var(--paper);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.75;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(900px 620px at 12% -8%, rgba(240, 212, 154, .10), transparent 62%),
+      radial-gradient(760px 520px at 92% 4%, rgba(217, 154, 232, .10), transparent 60%),
+      radial-gradient(900px 700px at 50% 108%, rgba(123, 184, 232, .08), transparent 62%),
+      var(--ink);
+  }
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: .22;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, .04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, .04) 1px, transparent 1px);
+    background-size: 96px 96px;
+    mask-image: radial-gradient(ellipse at 50% 30%, #000 0%, transparent 78%);
+    -webkit-mask-image: radial-gradient(ellipse at 50% 30%, #000 0%, transparent 78%);
+  }
+  img { max-width: 100%; display: block; }
+  a { color: inherit; text-decoration: none; }
+  h1, h2, h3, h4 { font-family: var(--serif); font-weight: 600; letter-spacing: .03em; margin: 0; }
+  p { margin: 0; }
+  ::selection { background: rgba(240, 212, 154, .28); }
+
+  .skip {
+    position: absolute; left: -999px; top: 8px;
+    padding: 10px 16px; background: var(--gold); color: #1a1622;
+    border-radius: 8px; z-index: 200;
+  }
+  .skip:focus { left: 16px; }
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
+
+  .container { width: min(1180px, 92vw); margin-inline: auto; position: relative; z-index: 2; }
+
+  /* ---------- 导航 ---------- */
+  .nav {
+    position: fixed; inset: 0 0 auto 0; z-index: 100;
+    transition: background .3s, border-color .3s, backdrop-filter .3s;
+    border-bottom: 1px solid transparent;
+  }
+  .nav.scrolled {
+    background: rgba(14, 12, 19, .78);
+    border-bottom-color: var(--line-soft);
+    backdrop-filter: blur(14px);
+  }
+  .nav-inner {
+    width: min(1180px, 92vw); margin-inline: auto;
+    height: 72px; display: flex; align-items: center; gap: 28px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; }
+  .brand-mark {
+    width: 34px; height: 34px; display: grid; place-items: center;
+    border: 1px solid var(--line); border-radius: 10px;
+    color: var(--gold); font-size: 15px;
+    background: rgba(240, 212, 154, .06);
+  }
+  .brand-text {
+    font-family: var(--serif); font-size: 19px; letter-spacing: .16em; line-height: 1.1;
+  }
+  .brand-text em {
+    display: block; font-family: var(--sans); font-style: normal;
+    font-size: 9px; letter-spacing: .34em; color: var(--faint); margin-top: 3px;
+  }
+  .nav-links { display: flex; gap: 4px; margin-left: auto; }
+  .nav-links a {
+    padding: 8px 12px; border-radius: 8px;
+    font-size: 13.5px; color: var(--muted);
+    transition: color .2s, background .2s;
+  }
+  .nav-links a:hover, .nav-links a[aria-current="true"] { color: var(--gold); background: rgba(240, 212, 154, .08); }
+  .nav-cta {
+    flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px;
+    padding: 10px 18px; border-radius: 999px;
+    border: 1px solid rgba(240, 212, 154, .55);
+    color: var(--gold); font-size: 13.5px; letter-spacing: .06em;
+    background: rgba(240, 212, 154, .07);
+    transition: background .25s, transform .25s, box-shadow .25s;
+  }
+  .nav-cta:hover { background: rgba(240, 212, 154, .16); transform: translateY(-1px); box-shadow: 0 10px 26px rgba(240, 212, 154, .15); }
+  .nav-cta span { font-size: 10px; }
+
+  /* ---------- 首屏 ---------- */
+  .hero { position: relative; padding: 150px 0 90px; overflow: hidden; }
+  .hero-glow {
+    position: absolute; z-index: 0; border-radius: 50%; filter: blur(70px); pointer-events: none;
+  }
+  .hero-glow.a { width: 520px; height: 520px; left: -140px; top: 40px; background: rgba(240, 212, 154, .10); }
+  .hero-glow.b { width: 460px; height: 460px; right: -120px; bottom: -60px; background: rgba(217, 154, 232, .10); }
+  .hero-inner {
+    width: min(1180px, 92vw); margin-inline: auto;
+    display: grid; grid-template-columns: 1.02fr .98fr; gap: clamp(32px, 5vw, 72px);
+    align-items: center; position: relative; z-index: 2;
+  }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 10px;
+    font-size: 11px; letter-spacing: .32em; color: var(--gold-dim);
+    margin-bottom: 22px;
+  }
+  .eyebrow::before { content: "✦"; font-size: 10px; letter-spacing: 0; }
+  .hero h1 {
+    font-size: clamp(46px, 6.4vw, 86px); line-height: 1.04; letter-spacing: .10em;
+    color: #fdf6e6;
+    text-shadow: 0 0 46px rgba(240, 212, 154, .22);
+  }
+  .hero h1 .h1-sub {
+    display: block; margin-top: 16px;
+    font-family: var(--serif); font-size: clamp(15px, 1.7vw, 19px);
+    letter-spacing: .44em; color: var(--gold-dim); text-shadow: none;
+  }
+  .lead {
+    margin-top: 26px; max-width: 34em;
+    font-size: clamp(15px, 1.5vw, 17px); line-height: 2;
+    color: rgba(245, 239, 230, .80);
+  }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 34px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+    height: 52px; padding: 0 30px; border-radius: 999px;
+    font-size: 15px; letter-spacing: .08em;
+    border: 1px solid transparent;
+    transition: transform .25s, box-shadow .25s, background .25s, border-color .25s;
+  }
+  .btn.primary {
+    background: linear-gradient(135deg, #f6dfae, #d9b478);
+    color: #221a10; font-weight: 600;
+    box-shadow: 0 16px 40px rgba(240, 212, 154, .22);
+  }
+  .btn.primary:hover { transform: translateY(-2px); box-shadow: 0 22px 52px rgba(240, 212, 154, .3); }
+  .btn.ghost { border-color: rgba(255, 255, 255, .22); color: var(--paper); background: rgba(255, 255, 255, .04); }
+  .btn.ghost:hover { border-color: rgba(240, 212, 154, .55); color: var(--gold); background: rgba(240, 212, 154, .07); }
+  .hero-meta {
+    display: flex; flex-wrap: wrap; gap: 10px 26px;
+    margin-top: 38px; padding: 0; list-style: none;
+    font-size: 12.5px; color: var(--faint); letter-spacing: .04em;
+  }
+  .hero-meta li b {
+    font-family: var(--serif); font-size: 21px; color: var(--gold);
+    margin-right: 5px; letter-spacing: 0;
+  }
+  .hero-shot { margin: 0; position: relative; }
+  .hero-shot::before {
+    content: ""; position: absolute; inset: -12% -8% -16% -8%;
+    background: radial-gradient(ellipse at 50% 40%, rgba(240, 212, 154, .16), transparent 66%);
+    filter: blur(12px); z-index: -1;
+  }
+  .frame {
+    padding: 10px; border-radius: 20px;
+    border: 1px solid var(--line);
+    background: linear-gradient(160deg, rgba(44, 39, 53, .9), rgba(20, 17, 27, .95));
+    box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, .06);
+  }
+  .frame img { border-radius: 12px; width: 100%; height: auto; }
+  .hero-shot figcaption {
+    margin-top: 14px; text-align: right;
+    font-size: 11.5px; letter-spacing: .14em; color: var(--faint);
+  }
+
+  /* ---------- 通用区块 ---------- */
+  .section { position: relative; padding: clamp(64px, 7.5vw, 108px) 0; scroll-margin-top: 84px; }
+  .section-head { max-width: 760px; margin-bottom: clamp(30px, 4vw, 46px); }
+  .section-head .eyebrow { margin-bottom: 16px; }
+  .section-head h2 {
+    font-size: clamp(30px, 3.6vw, 44px); line-height: 1.3; letter-spacing: .06em; color: #fdf6e6;
+  }
+  .section-head .sub { margin-top: 18px; font-size: 15.5px; line-height: 1.95; color: var(--muted); max-width: 40em; }
+  .section-head.center { margin-inline: auto; text-align: center; }
+  .section-head.center .sub { margin-inline: auto; }
+
+  /* ---------- 价值 ---------- */
+  .values { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .value {
+    padding: 30px 28px 32px; border-radius: 18px;
+    border: 1px solid var(--line-soft);
+    background: linear-gradient(165deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, .012));
+    transition: transform .3s, border-color .3s, background .3s;
+  }
+  .value:hover { transform: translateY(-4px); border-color: var(--line); background: linear-gradient(165deg, rgba(240, 212, 154, .07), rgba(255, 255, 255, .012)); }
+  .value .v-no { font-family: var(--serif); font-size: 13px; letter-spacing: .3em; color: var(--gold-dim); }
+  .value h3 { margin: 14px 0 12px; font-size: 21px; letter-spacing: .04em; }
+  .value p { font-size: 14px; line-height: 1.9; color: var(--muted); }
+
+  /* ---------- 角色 ---------- */
+  .cast-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .cast {
+    position: relative; overflow: hidden; border-radius: 20px;
+    border: 1px solid var(--line-soft);
+    background:
+      radial-gradient(120% 90% at 50% 108%, var(--accent-soft, rgba(240, 212, 154, .22)), transparent 62%),
+      linear-gradient(180deg, rgba(255, 255, 255, .03), rgba(0, 0, 0, .12));
+    min-height: 392px;
+    display: flex; flex-direction: column; justify-content: flex-end;
+    transition: transform .35s, border-color .35s, box-shadow .35s;
+  }
+  .cast:hover { transform: translateY(-6px); border-color: var(--accent, var(--gold)); box-shadow: 0 24px 60px rgba(0, 0, 0, .45); }
+  .cast img {
+    position: absolute; inset: 0; margin: auto;
+    width: 100%; height: 100%; object-fit: contain; object-position: center bottom;
+    transition: transform .5s ease;
+    filter: drop-shadow(0 18px 30px rgba(0, 0, 0, .45));
+  }
+  .cast:hover img { transform: translateY(-6px) scale(1.02); }
+  .cast-body {
+    position: relative; z-index: 2; padding: 20px 22px 22px;
+    text-shadow: 0 1px 10px rgba(0, 0, 0, .55);
+    border-top: 1px solid rgba(255, 255, 255, .06);
+    background: linear-gradient(180deg, rgba(13, 11, 19, .90), rgba(11, 9, 16, .98));
+  }
+  .cast-subject {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 10.5px; letter-spacing: .26em; color: var(--accent, var(--gold));
+    text-transform: uppercase;
+  }
+  .cast-subject::before { content: ""; width: 16px; height: 1px; background: currentColor; opacity: .7; }
+  .cast h3 { margin: 8px 0 6px; font-size: 24px; letter-spacing: .14em; color: #fdf6e6; }
+  .cast .quote { font-family: var(--serif); font-size: 12.5px; line-height: 1.85; color: rgba(245, 239, 230, .72); }
+
+  /* ---------- 玩法 ---------- */
+  .flows { display: flex; flex-direction: column; gap: clamp(56px, 7vw, 92px); }
+  .flow { display: grid; grid-template-columns: .92fr 1.08fr; gap: clamp(28px, 4.5vw, 64px); align-items: center; }
+  .flow.flip .flow-copy { order: 2; }
+  .flow.flip .flow-shot { order: 1; }
+  .flow-no {
+    font-family: var(--serif); font-size: 12px; letter-spacing: .34em; color: var(--gold-dim);
+    display: flex; align-items: center; gap: 12px;
+  }
+  .flow-no::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line), transparent); }
+  .flow h3 { margin: 16px 0 14px; font-size: clamp(24px, 2.6vw, 32px); letter-spacing: .05em; line-height: 1.35; }
+  .flow p { color: var(--muted); font-size: 14.5px; line-height: 1.95; }
+  .ticks { list-style: none; padding: 0; margin: 22px 0 0; display: grid; gap: 10px; }
+  .ticks li { position: relative; padding-left: 22px; font-size: 13.5px; color: rgba(245, 239, 230, .78); }
+  .ticks li::before {
+    content: "✦"; position: absolute; left: 0; top: 0; font-size: 10px; color: var(--gold-dim);
+  }
+  .flow-shot { position: relative; }
+  .flow-shot .frame { background: linear-gradient(160deg, rgba(40, 35, 50, .82), rgba(18, 15, 25, .92)); }
+  .flow-shot figcaption {
+    margin-top: 12px; font-size: 11.5px; letter-spacing: .12em; color: var(--faint);
+  }
+  .shot-pair { display: grid; gap: 18px; }
+
+  /* ---------- 功能 ---------- */
+  .features { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .feature {
+    padding: 24px 22px 26px; border-radius: 16px;
+    border: 1px solid var(--line-soft);
+    background: rgba(255, 255, 255, .025);
+    transition: border-color .3s, background .3s, transform .3s;
+  }
+  .feature:hover { transform: translateY(-3px); border-color: var(--line); background: rgba(240, 212, 154, .045); }
+  .feature svg { width: 26px; height: 26px; stroke: var(--gold); fill: none; stroke-width: 1.3; }
+  .feature h3 { margin: 16px 0 8px; font-size: 17px; letter-spacing: .05em; }
+  .feature p { font-size: 12.5px; line-height: 1.85; color: var(--muted); }
+
+  /* ---------- 效果 ---------- */
+  .proof-grid { display: grid; grid-template-columns: 1.25fr .75fr; gap: 20px; align-items: start; }
+  .proof-main { margin: 0; }
+  .proof-main .frame img { aspect-ratio: 16 / 10; object-fit: cover; object-position: top center; }
+  .proof-side { display: grid; gap: 20px; }
+  .proof-side figure { margin: 0; }
+  .proof-side .frame img { height: auto; }
+  figcaption.cap { margin-top: 10px; font-size: 11.5px; letter-spacing: .1em; color: var(--faint); }
+  .rules {
+    margin-top: 28px; border: 1px solid var(--line-soft); border-radius: 16px; overflow: hidden;
+    background: rgba(255, 255, 255, .02);
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  caption { text-align: left; padding: 18px 22px 0; font-size: 12px; letter-spacing: .18em; color: var(--gold-dim); }
+  th, td { padding: 13px 22px; text-align: left; border-bottom: 1px solid rgba(255, 255, 255, .06); }
+  thead th { color: var(--faint); font-weight: 500; font-size: 11.5px; letter-spacing: .12em; }
+  tbody tr:last-child td { border-bottom: 0; }
+  td.up { color: #ffd98a; }
+  td.down { color: #a9d0f0; }
+  td.zero { color: var(--faint); }
+
+  /* ---------- 开始游玩 ---------- */
+  .start-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .start-card {
+    padding: 28px 26px; border-radius: 18px;
+    border: 1px solid var(--line-soft);
+    background: linear-gradient(165deg, rgba(255, 255, 255, .04), rgba(255, 255, 255, .01));
+  }
+  .start-card .no {
+    display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+    border: 1px solid var(--line); color: var(--gold); font-family: var(--serif); font-size: 13px;
+    margin-bottom: 16px;
+  }
+  .start-card h3 { font-size: 18px; margin-bottom: 10px; }
+  .start-card p { font-size: 13px; line-height: 1.9; color: var(--muted); }
+  .start-card code {
+    display: inline-block; margin-top: 10px; padding: 4px 9px; border-radius: 6px;
+    background: rgba(0, 0, 0, .35); border: 1px solid var(--line-soft);
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; color: var(--gold);
+  }
+  .start-cta {
+    margin-top: 34px; padding: 30px 32px; border-radius: 20px;
+    border: 1px solid var(--line);
+    background:
+      radial-gradient(120% 160% at 8% 0%, rgba(240, 212, 154, .10), transparent 58%),
+      linear-gradient(160deg, rgba(255, 255, 255, .04), rgba(255, 255, 255, .01));
+    display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap;
+  }
+  .start-cta h3 { font-size: 22px; letter-spacing: .05em; }
+  .start-cta p { margin-top: 8px; font-size: 13px; color: var(--muted); }
+
+  /* ---------- 设计说明 ---------- */
+  .design-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .design-card {
+    padding: 28px 26px; border-radius: 18px;
+    border: 1px solid var(--line-soft);
+    background: rgba(255, 255, 255, .022);
+  }
+  .design-card h3 { font-size: 17px; letter-spacing: .12em; color: var(--gold); margin-bottom: 12px; }
+  .design-card p { font-size: 13px; line-height: 1.95; color: var(--muted); }
+
+  /* ---------- 页脚 ---------- */
+  .footer {
+    margin-top: 40px; padding: 56px 0 44px;
+    border-top: 1px solid var(--line-soft);
+    background: rgba(0, 0, 0, .22);
+  }
+  .footer-inner { display: flex; justify-content: space-between; gap: 32px; flex-wrap: wrap; }
+  .footer-brand { font-family: var(--serif); font-size: 20px; letter-spacing: .18em; color: #fdf6e6; }
+  .footer-brand small { display: block; margin-top: 8px; font-family: var(--sans); font-size: 10px; letter-spacing: .34em; color: var(--faint); }
+  .footer-cols { display: flex; gap: clamp(28px, 6vw, 72px); flex-wrap: wrap; }
+  .footer-col h4 { font-family: var(--sans); font-size: 11px; letter-spacing: .24em; color: var(--gold-dim); margin-bottom: 12px; }
+  .footer-col p, .footer-col a { display: block; font-size: 12.5px; color: var(--muted); line-height: 2.1; }
+  .footer-col a:hover { color: var(--gold); }
+  .footer-note { margin-top: 40px; font-size: 11px; letter-spacing: .06em; color: rgba(245, 239, 230, .34); }
+
+  /* ---------- 截图灯箱 ---------- */
+  .zoomable { cursor: zoom-in; }
+  .lightbox {
+    position: fixed; inset: 0; z-index: 200;
+    display: grid; place-items: center; gap: 14px;
+    padding: 4vh 4vw;
+    background: rgba(8, 7, 12, .92);
+    backdrop-filter: blur(8px);
+    opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s;
+  }
+  .lightbox.open { opacity: 1; visibility: visible; }
+  .lightbox img {
+    max-width: min(1400px, 92vw); max-height: 82vh;
+    border-radius: 14px; border: 1px solid var(--line);
+    box-shadow: 0 40px 120px rgba(0, 0, 0, .7);
+  }
+  .lightbox p { font-size: 12px; letter-spacing: .12em; color: var(--faint); }
+  .lb-close {
+    position: absolute; top: 22px; right: 26px;
+    width: 44px; height: 44px; border-radius: 50%;
+    border: 1px solid var(--line-soft); background: rgba(255, 255, 255, .06);
+    color: var(--paper); font-size: 22px; line-height: 1; cursor: pointer;
+  }
+  .lb-close:hover { background: rgba(240, 212, 154, .16); color: var(--gold); }
+
+  /* ---------- 滚动渐入 ---------- */
+  .reveal { opacity: 0; transform: translateY(20px); transition: opacity .7s ease, transform .7s ease; }
+  .reveal.in { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .reveal { opacity: 1; transform: none; transition: none; }
+    * { animation: none !important; transition: none !important; }
+  }
+
+  /* ---------- 响应式 ---------- */
+  @media (max-width: 1024px) {
+    .hero-inner { grid-template-columns: 1fr; gap: 40px; }
+    .hero-shot { max-width: 720px; }
+    .values, .cast-grid, .start-grid, .design-grid { grid-template-columns: repeat(2, 1fr); }
+    .features { grid-template-columns: repeat(2, 1fr); }
+    .proof-grid { grid-template-columns: 1fr; }
+    .proof-side { grid-template-columns: 1fr 1fr; }
+    .flow { grid-template-columns: 1fr; gap: 26px; }
+    .flow.flip .flow-copy, .flow.flip .flow-shot { order: initial; }
+    .nav-links { display: none; }
+  }
+  @media (max-width: 680px) {
+    .hero { padding-top: 118px; }
+    .values, .cast-grid, .start-grid, .design-grid, .features { grid-template-columns: 1fr; }
+    .proof-side { grid-template-columns: 1fr; }
+    .shot-pair { grid-template-columns: 1fr; }
+    .hero-meta { gap: 8px 18px; }
+    .start-cta { padding: 24px; }
+    .nav-inner { height: 64px; gap: 14px; }
+    .brand-text { font-size: 16px; }
+    .nav-cta { padding: 8px 14px; font-size: 12.5px; }
+  }
+</style>
+</head>
+<body id="top">
+<a class="skip" href="#main">跳到主要内容</a>
+
+<header class="nav" id="nav">
+  <div class="nav-inner">
+    <a class="brand" href="#top" aria-label="回到顶部">
+      <span class="brand-mark" aria-hidden="true">✦</span>
+      <span class="brand-text">学科心语<em>SUBJECT GALGAME</em></span>
+    </a>
+    <nav class="nav-links" aria-label="页面导航">
+      <a href="#why">为什么</a>
+      <a href="#cast">六位搭档</a>
+      <a href="#play">怎么玩</a>
+      <a href="#features">主要功能</a>
+      <a href="#proof">真实效果</a>
+      <a href="#start">开始游玩</a>
+    </nav>
+    <a class="nav-cta" href="学科心语-试玩版.html" target="_blank" rel="noopener">立即游玩 <span aria-hidden="true">▶</span></a>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- ============ 首屏 ============ -->
+  <section class="hero">
+    <div class="hero-glow a" aria-hidden="true"></div>
+    <div class="hero-glow b" aria-hidden="true"></div>
+    <div class="hero-inner">
+      <div class="hero-copy">
+        <p class="eyebrow">A SUBJECT GALGAME · 学习 × 恋爱冒险</p>
+        <h1>学科心语<span class="h1-sub">笔尖与公式的约定</span></h1>
+        <p class="lead">
+          把六门学科，变成六位会等你放学的搭档。<br>
+          看课程、刷题、答错、被安慰——每一次选择，都有人记得。
+        </p>
+        <div class="hero-actions">
+          <a class="btn primary" href="学科心语-试玩版.html" target="_blank" rel="noopener">开始你的故事 <span aria-hidden="true">▶</span></a>
+          <a class="btn ghost" href="#play">先看看怎么玩</a>
+        </div>
+        <ul class="hero-meta">
+          <li><b>6</b> 位学科搭档</li>
+          <li><b>150</b> 道精选题</li>
+          <li><b>450</b> 道 AI 变式题</li>
+          <li><b>0</b> 安装 · 双击即玩</li>
+        </ul>
+      </div>
+      <figure class="hero-shot reveal">
+        <div class="frame">
+          <img src="assets/shots/prologue.jpg" alt="《学科心语》开场剧情：六位学科搭档站在教室门口，旁白讲述期末前的午后" width="1440" height="900">
+        </div>
+        <figcaption>真实界面 · 开场剧情 · 六位搭档登场</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============ 为什么 ============ -->
+  <section class="section" id="why">
+    <div class="container">
+      <div class="section-head reveal">
+        <p class="eyebrow">WHY THIS GAME</p>
+        <h2>为什么是「学科心语」</h2>
+        <p class="sub">刷题工具已经足够多了，但很少有东西会在你答错的时候，先问一句「没关系吧」。我们把「学习」重新包装成一段有人陪的关系——先想打开，再谈坚持。</p>
+      </div>
+      <div class="values">
+        <article class="value reveal">
+          <div class="v-no">01 / 情感</div>
+          <h3>先让人想打开</h3>
+          <p>开场剧情、六位角色、一人一句的台词，把「今天要学习」变成「今天要去见她」。动机变了，习惯才会跟着变。</p>
+        </article>
+        <article class="value reveal">
+          <div class="v-no">02 / 角色</div>
+          <h3>六科，六个具体的人</h3>
+          <p>语汐的温柔、数凛的冷静、艾琳的活泼……每科有自己的性格、语气和反应，好感度独立计算，你今天陪谁，她记得。</p>
+        </article>
+        <article class="value reveal">
+          <div class="v-no">03 / 反馈</div>
+          <h3>进步被看见</h3>
+          <p>好感度与掌握度两条进度条实时变化：答对涨、答错掉、错题攻克有大额奖励。抽象的「我好像会了」变成看得见的数字。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 六位搭档 ============ -->
+  <section class="section" id="cast">
+    <div class="container">
+      <div class="section-head reveal">
+        <p class="eyebrow">THE SIX PARTNERS</p>
+        <h2>六位学科搭档</h2>
+        <p class="sub">语文、数学、英语、物理、化学、生物。六种颜色、六种性格、六条独立的好感度曲线——选择从点击立绘那一刻开始。</p>
+      </div>
+      <div class="cast-grid">
+        <article class="cast reveal" style="--accent:#f0d49a; --accent-soft:rgba(230,150,120,.24)">
+          <img src="assets/cast/chinese.webp" alt="语文搭档语汐的立绘" width="540" height="720" loading="lazy">
+          <div class="cast-body">
+            <span class="cast-subject">CHINESE · 语文</span>
+            <h3>语汐</h3>
+            <p class="quote">「落笔生花，字字有情。今天也一起加油吧。」</p>
+          </div>
+        </article>
+        <article class="cast reveal" style="--accent:#7bb8e8; --accent-soft:rgba(110,170,230,.24)">
+          <img src="assets/cast/math.webp" alt="数学搭档数凛的立绘" width="540" height="720" loading="lazy">
+          <div class="cast-body">
+            <span class="cast-subject">MATH · 数学</span>
+            <h3>数凛</h3>
+            <p class="quote">「把复杂化成简洁，这就是数学的浪漫。」</p>
+          </div>
+        </article>
+        <article class="cast reveal" style="--accent:#d99ae8; --accent-soft:rgba(200,140,230,.24)">
+          <img src="assets/cast/english.webp" alt="英语搭档艾琳的立绘" width="540" height="720" loading="lazy">
+          <div class="cast-body">
+            <span class="cast-subject">ENGLISH · 英语</span>
+            <h3>艾琳</h3>
+            <p class="quote">「每一种语言，都是一扇通往新世界的窗。」</p>
+          </div>
+        </article>
+        <article class="cast reveal" style="--accent:#8fd8e8; --accent-soft:rgba(110,200,230,.24)">
+          <img src="assets/cast/physics.webp" alt="物理搭档律弦的立绘" width="540" height="720" loading="lazy">
+          <div class="cast-body">
+            <span class="cast-subject">PHYSICS · 物理</span>
+            <h3>律弦</h3>
+            <p class="quote">「宇宙把答案写在公式里，我们一起把它读出来。」</p>
+          </div>
+        </article>
+        <article class="cast reveal" style="--accent:#f2a35e; --accent-soft:rgba(240,150,80,.24)">
+          <img src="assets/cast/chemistry.webp" alt="化学搭档焰璃的立绘" width="540" height="720" loading="lazy">
+          <div class="cast-body">
+            <span class="cast-subject">CHEMISTRY · 化学</span>
+            <h3>焰璃</h3>
+            <p class="quote">「每一次反应的背后，都藏着一个小小的奇迹。」</p>
+          </div>
+        </article>
+        <article class="cast reveal" style="--accent:#9ad98a; --accent-soft:rgba(130,210,120,.24)">
+          <img src="assets/cast/biology.webp" alt="生物搭档青禾的立绘" width="540" height="720" loading="lazy">
+          <div class="cast-body">
+            <span class="cast-subject">BIOLOGY · 生物</span>
+            <h3>青禾</h3>
+            <p class="quote">「生命很慢，但每一片新叶都值得等待。」</p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 怎么玩 ============ -->
+  <section class="section" id="play">
+    <div class="container">
+      <div class="section-head reveal">
+        <p class="eyebrow">THE LOOP</p>
+        <h2>一场从放学到考前的日常</h2>
+        <p class="sub">选人、学习、作答、复盘——四个动作组成一个能一直转下去的循环。下面每一张图都来自成品。</p>
+      </div>
+
+      <div class="flows">
+        <article class="flow reveal">
+          <div class="flow-copy">
+            <p class="flow-no">STEP 01</p>
+            <h3>选一位搭档，故事才开始</h3>
+            <p>开场是一段放学后的剧情：六个身影出现在教室门口，自我介绍，然后由你决定今天先跟谁走。六张角色卡上，好感度各自独立。</p>
+            <ul class="ticks">
+              <li>六位角色，六套开场台词</li>
+              <li>卡片直接显示该科好感度</li>
+              <li>随时可回选择页换人</li>
+            </ul>
+          </div>
+          <figure class="flow-shot">
+            <div class="frame">
+              <img class="zoomable" src="assets/shots/select.jpg" alt="学科选择界面：六张角色卡片，各自显示独立好感度" width="1440" height="900" loading="lazy" data-cap="学科选择 · 点击立绘进入">
+            </div>
+            <figcaption>学科选择 · 点击立绘进入</figcaption>
+          </figure>
+        </article>
+
+        <article class="flow flip reveal">
+          <div class="flow-copy">
+            <p class="flow-no">STEP 02</p>
+            <h3>先学，还是先练？</h3>
+            <p>剧情结束后会停在一个岔路口：想先弄懂，就去看课；想先试试，就直接刷题。12 节课程视频按学科归档，点开就能看，不离开游戏。</p>
+            <ul class="ticks">
+              <li>「开始学习」→ 课程列表 → 视频弹窗</li>
+              <li>每科 2 节，共 12 节课程</li>
+              <li>看完直接回到列表，继续下一节</li>
+            </ul>
+          </div>
+          <div class="shot-pair">
+            <figure class="flow-shot">
+              <div class="frame">
+                <img class="zoomable" src="assets/shots/mode.jpg" alt="岔路口界面：开始学习 / 开始刷题两个入口" width="1440" height="900" loading="lazy" data-cap="学习 / 刷题 · 两条路径">
+              </div>
+              <figcaption>学习 / 刷题 · 两条路径</figcaption>
+            </figure>
+            <figure class="flow-shot">
+              <div class="frame">
+                <img class="zoomable" src="assets/shots/courses.jpg" alt="数学课程列表：函数单调性与导数、平面向量数量积" width="1440" height="900" loading="lazy" data-cap="课程列表 · 点开即看">
+              </div>
+              <figcaption>课程列表 · 点开即看</figcaption>
+            </figure>
+          </div>
+        </article>
+
+        <article class="flow reveal">
+          <div class="flow-copy">
+            <p class="flow-no">STEP 03</p>
+            <h3>每答一题，都有一段回响</h3>
+            <p>答完不是冷冰冰的对错，而是一小段剧情：她会夸你、陪你重来，或者安静地写下批注。同一屏里还有完整解析——考点、思路、易错点，一次讲透。</p>
+            <ul class="ticks">
+              <li>剧情回响 × 学科 × 对错，共 12 种</li>
+              <li>知识点讲解：考点 / 解析 / 易错</li>
+              <li>好感度、掌握度当场结算</li>
+            </ul>
+          </div>
+          <figure class="flow-shot">
+            <div class="frame">
+              <img class="zoomable" src="assets/shots/result.jpg" alt="答题结算弹窗：剧情回响、好感度与掌握度变化、知识点讲解" width="800" height="760" loading="lazy" data-cap="答题结算 · 剧情 + 解析 + 数值">
+            </div>
+            <figcaption>答题结算 · 剧情 + 解析 + 数值</figcaption>
+          </figure>
+        </article>
+
+        <article class="flow flip reveal">
+          <div class="flow-copy">
+            <p class="flow-no">STEP 04</p>
+            <h3>错题不是终点</h3>
+            <p>答错的题会自动收进错题本。在错题本里答对，好感度给到最高的 +18；点开「做类似题目」，还会给出 3 道同知识点的变式题，把这个坑真正填上。</p>
+            <ul class="ticks">
+              <li>错题自动收录，按学科归档</li>
+              <li>错题答错数值不变，不惩罚</li>
+              <li>150 组 × 3 道 = 450 道变式题</li>
+            </ul>
+          </div>
+          <figure class="flow-shot">
+            <div class="frame">
+              <img class="zoomable" src="assets/shots/similar.jpg" alt="AI 举一反三弹窗：3 道同知识点变式题" width="800" height="565" loading="lazy" data-cap="AI 举一反三 · 3 道变式题">
+            </div>
+            <figcaption>AI 举一反三 · 3 道变式题</figcaption>
+          </figure>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 主要功能 ============ -->
+  <section class="section" id="features">
+    <div class="container">
+      <div class="section-head reveal">
+        <p class="eyebrow">FEATURES</p>
+        <h2>主要功能</h2>
+        <p class="sub">不是功能堆砌，而是围绕「愿意再学一题」设计的一整套循环。</p>
+      </div>
+      <div class="features">
+        <article class="feature reveal">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="13" rx="2"/><path d="M8 21h8M12 17.5V21"/><path d="M10 8.6l4 2.4-4 2.4z"/></svg>
+          <h3>12 节课程视频</h3>
+          <p>每科 2 节精讲，点开即播，看完直接回到课程列表。</p>
+        </article>
+        <article class="feature reveal">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h11a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/><path d="M9 8h6"/></svg>
+          <h3>150 道精选题</h3>
+          <p>六科各 25 道，两选项快节奏，通勤十分钟也能做几题。</p>
+        </article>
+        <article class="feature reveal">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V6a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M8 8h7M8 11.5h5"/></svg>
+          <h3>逐题知识点讲解</h3>
+          <p>150 条解析，按「考点 / 解析 / 易错 / 拓展」写，答完就能看懂。</p>
+        </article>
+        <article class="feature reveal">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.1 5.6 5.9.4-4.5 3.9 1.4 5.8L12 15.6 7.1 18.7l1.4-5.8L4 9l5.9-.4z"/></svg>
+          <h3>AI 举一反三</h3>
+          <p>每题 3 道同知识点变式，150 组共 450 道，专治「换个数字就不会」。</p>
+        </article>
+        <article class="feature reveal">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h10"/><path d="M17 17l2 2 3-4"/></svg>
+          <h3>错题本</h3>
+          <p>答错自动收录，错题里答错不惩罚、答对给最高好感奖励。</p>
+        </article>
+        <article class="feature reveal">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-9a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 4.6-7 9-7 9z"/></svg>
+          <h3>好感度 & 掌握度</h3>
+          <p>两条独立进度条，答对答错都有明确后果，进步看得见。</p>
+        </article>
+        <article class="feature reveal">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v10H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>
+          <h3>吃醋事件</h3>
+          <p>同一学科连答 15 题，别的学科会来抢人——去，还是留？</p>
+        </article>
+        <article class="feature reveal">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14v15H5z"/><path d="M9 4.5V19"/><path d="M12 8h4M12 11.5h4"/></svg>
+          <h3>存档与导出</h3>
+          <p>自动存档 + 3 个手动档，支持 JSON 导出 / 导入，换设备也能带走。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 真实效果 ============ -->
+  <section class="section" id="proof">
+    <div class="container">
+      <div class="section-head reveal">
+        <p class="eyebrow">REAL SCREENS</p>
+        <h2>真实效果</h2>
+        <p class="sub">以下界面均来自成品，不是设计稿。点任意截图可以放大查看细节。</p>
+      </div>
+      <div class="proof-grid">
+        <figure class="proof-main reveal">
+          <div class="frame">
+            <img class="zoomable" src="assets/shots/question.jpg" alt="答题界面：语文问题、两个选项与角色立绘" width="1440" height="900" loading="lazy" data-cap="答题界面 · 语汐的提问">
+          </div>
+          <figcaption class="cap">答题界面 · 语汐的提问：立绘、题干、两个选项，一屏放下</figcaption>
+        </figure>
+        <div class="proof-side">
+          <figure class="reveal">
+            <div class="frame">
+              <img class="zoomable" src="assets/shots/jealous.jpg" alt="吃醋事件弹窗：语文搭档语汐来抢人" width="770" height="495" loading="lazy" data-cap="吃醋事件 · 有人来抢人">
+            </div>
+            <figcaption class="cap">吃醋事件 · 连答 15 题后，另一位搭档来「抢人」</figcaption>
+          </figure>
+          <figure class="reveal">
+            <div class="frame">
+              <img class="zoomable" src="assets/shots/save.jpg" alt="存档与读档面板：自动存档与三个手动存档位" width="820" height="660" loading="lazy" data-cap="存档面板 · 自动 + 手动 3 档">
+            </div>
+            <figcaption class="cap">存档面板 · 自动存档 + 3 个手动档位</figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <div class="rules reveal">
+        <table>
+          <caption>数值规则 · 一局里的每一次作答都会改变两条曲线</caption>
+          <thead>
+            <tr><th scope="col">情形</th><th scope="col">好感度</th><th scope="col">掌握度</th><th scope="col">额外效果</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>刷题答对</td><td class="up">+12</td><td class="up">+5</td><td>剧情回响 · 表扬</td></tr>
+            <tr><td>刷题答错</td><td class="down">−8</td><td class="down">−5</td><td>自动收进错题本</td></tr>
+            <tr><td>错题本答错</td><td class="zero">不变</td><td class="zero">不变</td><td>不惩罚，只鼓励</td></tr>
+            <tr><td>错题本答对</td><td class="up">+18</td><td class="up">+5</td><td>移出错题本 · 解锁举一反三</td></tr>
+            <tr><td>吃醋事件 · 留下</td><td class="down">她 −6</td><td class="zero">不变</td><td>傲娇台词退场</td></tr>
+            <tr><td>吃醋事件 · 去陪她</td><td class="up">她 +6</td><td class="zero">不变</td><td>改做她学科的 3 道题</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 开始游玩 ============ -->
+  <section class="section" id="start">
+    <div class="container">
+      <div class="section-head reveal">
+        <p class="eyebrow">GET STARTED</p>
+        <h2>开始游玩</h2>
+        <p class="sub">纯前端单文件，不需要安装任何东西。双击打开就能玩，进度自动存在浏览器里。</p>
+      </div>
+      <div class="start-grid">
+        <article class="start-card reveal">
+          <span class="no">1</span>
+          <h3>双击打开</h3>
+          <p>直接双击 <strong>学科心语-试玩版.html</strong>，或点击页面上的「立即游玩」。Chrome / Edge / Safari 均可。</p>
+        </article>
+        <article class="start-card reveal">
+          <span class="no">2</span>
+          <h3>从剧情开始</h3>
+          <p>标题页点「开始新故事」进入开场；也可以「跳过剧情，直接选择学科」，先玩再说。</p>
+        </article>
+        <article class="start-card reveal">
+          <span class="no">3</span>
+          <h3>存档在你本机</h3>
+          <p>进度自动保存在浏览器本地，也可在「存档」面板导出 JSON 备份；换设备时导入即可继续。</p>
+        </article>
+      </div>
+      <div class="start-cta reveal">
+        <div>
+          <h3>现在就去见你的学科搭档</h3>
+          <p>建议全屏游玩 · 支持键盘 / 鼠标 · 移动端浏览器同样可玩</p>
+        </div>
+        <a class="btn primary" href="学科心语-试玩版.html" target="_blank" rel="noopener">进入游戏 <span aria-hidden="true">▶</span></a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 设计说明 ============ -->
+  <section class="section" id="design">
+    <div class="container">
+      <div class="section-head reveal">
+        <p class="eyebrow">DESIGN NOTES</p>
+        <h2>关于这张页面</h2>
+        <p class="sub">宣传页也被我们当成作品的一部分：它要像游戏的第一个镜头，而不是一张功能清单。</p>
+      </div>
+      <div class="design-grid">
+        <article class="design-card reveal">
+          <h3>布局</h3>
+          <p>单页纵向叙事：先给一句价值主张，再依次回答「为什么做」「有谁」「怎么玩」「能做到什么」「真的长这样」「怎么开始」。每一步都有锚点，滚动即读，不需要思考从哪里看起；关键信息用左右错落的图文节奏推进，避免长页面的疲劳感。</p>
+        </article>
+        <article class="design-card reveal">
+          <h3>视觉</h3>
+          <p>沿用游戏本体的深色墨底、金色描边与衬线标题，让宣传页与成品像同一个世界；六个学科主题色只出现在角色卡与强调处，保持克制。所有插图均为真实界面截图，不做合成，也不美化数值。</p>
+        </article>
+        <article class="design-card reveal">
+          <h3>体验</h3>
+          <p>首屏一屏之内给出「这是什么、有多大、怎么开始」；截图支持点击放大，方便评审看清细节；移动端自动收成单列，导航收起但保留「立即游玩」；尊重系统的「减少动态效果」设置，动效全部可关。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="container">
+    <div class="footer-inner">
+      <div>
+        <div class="footer-brand">学科心语<small>笔尖与公式的约定</small></div>
+        <p class="footer-note">一款把高中六门学科变成六位角色的学习型 GalGame。<br>本页为作品宣传页，游戏本体为纯前端单文件。</p>
+      </div>
+      <div class="footer-cols">
+        <div class="footer-col">
+          <h4>作品信息</h4>
+          <p>作品名：学科心语</p>
+          <p>类型：学习 / 剧情 / 恋爱冒险</p>
+          <p>团队：[待填写]</p>
+        </div>
+        <div class="footer-col">
+          <h4>链接</h4>
+          <a href="学科心语-试玩版.html" target="_blank" rel="noopener">试玩版（本地）</a>
+          <p>GitHub：[待填写]</p>
+          <p>赛事作品帖：[未参赛可留空]</p>
+        </div>
+        <div class="footer-col">
+          <h4>说明</h4>
+          <p>赛道 / 赛事：[未参赛可留空]</p>
+          <p>部署链接：[未部署可留空]</p>
+          <p>© 2026 学科心语</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<!-- 截图灯箱 -->
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="截图预览" aria-hidden="true">
+  <button class="lb-close" id="lbClose" type="button" aria-label="关闭预览">×</button>
+  <img id="lbImg" src="" alt="">
+  <p id="lbCap"></p>
+</div>
+
+<noscript>
+  <style>.reveal { opacity: 1 !important; transform: none !important; }</style>
+</noscript>
+
+<script>
+(function () {
+  /* 导航：滚动后加深背景 */
+  var nav = document.getElementById('nav');
+  var onScroll = function () {
+    nav.classList.toggle('scrolled', window.scrollY > 24);
+  };
+  onScroll();
+  window.addEventListener('scroll', onScroll, { passive: true });
+
+  /* 滚动渐入 */
+  var reveals = Array.prototype.slice.call(document.querySelectorAll('.reveal'));
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting) {
+          en.target.classList.add('in');
+          io.unobserve(en.target);
+        }
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+    reveals.forEach(function (n) { io.observe(n); });
+  } else {
+    reveals.forEach(function (n) { n.classList.add('in'); });
+  }
+
+  /* 导航当前区块高亮 */
+  var links = Array.prototype.slice.call(document.querySelectorAll('.nav-links a'));
+  var sections = links.map(function (a) { return document.querySelector(a.getAttribute('href')); });
+  if ('IntersectionObserver' in window) {
+    var spy = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (!en.isIntersecting) return;
+        var id = '#' + en.target.id;
+        links.forEach(function (a) {
+          a.setAttribute('aria-current', a.getAttribute('href') === id ? 'true' : 'false');
+        });
+      });
+    }, { rootMargin: '-45% 0px -45% 0px' });
+    sections.forEach(function (s) { if (s) spy.observe(s); });
+  }
+
+  /* 截图灯箱 */
+  var lb = document.getElementById('lightbox');
+  var lbImg = document.getElementById('lbImg');
+  var lbCap = document.getElementById('lbCap');
+  var lbClose = document.getElementById('lbClose');
+  var lastFocus = null;
+
+  function openLb(img) {
+    lastFocus = img;
+    lbImg.src = img.getAttribute('src');
+    lbImg.alt = img.getAttribute('alt') || '';
+    lbCap.textContent = img.getAttribute('data-cap') || '';
+    lb.classList.add('open');
+    lb.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+    lbClose.focus();
+  }
+  function closeLb() {
+    lb.classList.remove('open');
+    lb.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+    if (lastFocus) lastFocus.focus();
+  }
+  document.addEventListener('click', function (e) {
+    var img = e.target.closest ? e.target.closest('.zoomable') : null;
+    if (img) { e.preventDefault(); openLb(img); }
+  });
+  lbClose.addEventListener('click', closeLb);
+  lb.addEventListener('click', function (e) { if (e.target === lb) closeLb(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && lb.classList.contains('open')) closeLb();
+  });
+})();
+</script>
+</body>
+</html>
+
